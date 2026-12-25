@@ -9,17 +9,24 @@ import java.util.Locale
 
 object CrashLogger {
     private const val FILE_NAME = "aihub_crash.log"
+    private const val PREFS = "crash_diagnostic"
 
     fun install(context: Context) {
-        val previous = logFile(context)
-        if (previous.exists() && previous.length() > 0L) {
-            context.getSharedPreferences("crash_diagnostic", Context.MODE_PRIVATE)
-                .edit().putBoolean("previous_crash", true).apply()
-        }
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val abnormal = p.getBoolean("session_active", false) || p.getBoolean("previous_crash", false)
+        if (abnormal) p.edit().putBoolean("previous_crash", true).apply()
+        p.edit().putBoolean("session_active", true).apply()
         val old = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
                 append(context, "UNCAUGHT_EXCEPTION thread=${thread.name}\n${throwable.stackTraceToString()}")
+            } catch (_: Throwable) {
+            }
+            try {
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean("previous_crash", true)
+                    .putBoolean("session_active", false)
+                    .apply()
             } catch (_: Throwable) {
             }
             old?.uncaughtException(thread, throwable)
@@ -27,12 +34,25 @@ object CrashLogger {
     }
 
     fun hasPreviousCrash(context: Context): Boolean =
-        context.getSharedPreferences("crash_diagnostic", Context.MODE_PRIVATE)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean("previous_crash", false)
 
     fun clearPreviousCrash(context: Context) {
-        context.getSharedPreferences("crash_diagnostic", Context.MODE_PRIVATE)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean("previous_crash", false).apply()
+    }
+
+    fun markCleanExit(context: Context) {
+        append(context, "APP_CLEAN_EXIT")
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("session_active", false).apply()
+    }
+
+    fun markRendererCrash(context: Context, didCrash: Boolean) {
+        if (didCrash) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean("previous_crash", true).apply()
+        }
     }
 
     fun log(context: Context, title: String, detail: String = "") {
