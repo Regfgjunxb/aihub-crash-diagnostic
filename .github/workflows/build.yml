@@ -1,0 +1,43 @@
+name: Build diagnostic APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout diagnostic repository
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Clone upstream AI Hub
+        run: git clone --depth 1 https://github.com/SilentCoderHere/aihub.git src
+      - name: Apply crash diagnostic patch
+        run: |
+          cd src
+          python3 ../diag/patch.py
+          cp ../diag/CrashLogger.kt app/src/main/java/com/foss/aihub/utils/CrashLogger.kt
+      - name: Build debug APK
+        working-directory: src
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aihub-crash-diagnostic-apk
+          path: src/app/build/outputs/apk/debug/*.apk
