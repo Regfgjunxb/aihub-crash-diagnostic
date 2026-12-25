@@ -29,6 +29,7 @@ s = s.replace(old_catch, new_catch, 1)
 old_load = "    private suspend fun loadAllData(): Pair<List<AiService>, HashSet<String>> {"
 new_destroy = '''    override fun onDestroy() {
         CrashLogger.log(this, "ACTIVITY_DESTROYED", "isChangingConfigurations=$isChangingConfigurations")
+        if (!isChangingConfigurations) CrashLogger.markCleanExit(this)
         super.onDestroy()
     }
 
@@ -47,6 +48,7 @@ if "import com.foss.aihub.utils.CrashLogger" not in s:
 needle = "    override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {"
 insert = '''    override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail): Boolean {
         CrashLogger.log(context, "WEBVIEW_RENDERER_GONE", "service=" + service.name + " didCrash=" + detail.didCrash() + " priorityAtExit=" + detail.rendererPriorityAtExit)
+        CrashLogger.markRendererCrash(context, detail.didCrash())
         context.runOnUiThread {
             android.widget.Toast.makeText(context, "网页进程异常，已记录诊断日志，请重新打开页面", android.widget.Toast.LENGTH_LONG).show()
         }
