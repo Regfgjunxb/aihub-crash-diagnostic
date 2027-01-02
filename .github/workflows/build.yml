@@ -23,24 +23,19 @@ jobs:
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: ''
-      - name: Check and provision exact Android API 37
+      - name: Verify Android SDK Platform 37
         shell: bash
         run: |
-          echo "SDK root: $ANDROID_HOME"
-          sdkmanager --version
-          ls -la "$ANDROID_HOME/platforms"
-          ls -la "$ANDROID_HOME/build-tools"
-          if [[ ! -s "$ANDROID_HOME/platforms/android-37/android.jar" ]]; then
-            sdkmanager --list --channel=3 > "$RUNNER_TEMP/aihub-sdk-packages.txt"
-            grep -E 'platforms;android-|build-tools;' "$RUNNER_TEMP/aihub-sdk-packages.txt" || true
-            if ! grep -Eq '^[[:space:]]*platforms;android-37[[:space:]]*\|' "$RUNNER_TEMP/aihub-sdk-packages.txt"; then
-              echo '::error::Exact Android API 37 package is not installed or available in SDK channels 0-3. Keeping upstream compileSdk unchanged.'
-              exit 1
+          for platform in android-37.0 android-37; do
+            jar="$ANDROID_HOME/platforms/$platform/android.jar"
+            if [[ -s "$jar" ]]; then
+              echo "Found $jar"
+              exit 0
             fi
-            sdkmanager --channel=3 --install 'platforms;android-37'
-          fi
-          test -s "$ANDROID_HOME/platforms/android-37/android.jar"
-          echo 'Android API 37 verified'
+          done
+          echo '::error::Neither Android 37.0 nor Android 37 has an installed android.jar.'
+          sdkmanager --list_installed || true
+          exit 1
       - name: Checkout pinned upstream AI Hub
         uses: actions/checkout@v4
         with:
@@ -67,12 +62,10 @@ jobs:
           name: aihub-crash-diagnostic-apk
           path: src/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-      - name: Upload build diagnostic logs
+      - name: Upload Gradle log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: aihub-build-logs
-          path: |
-            ${{ runner.temp }}/aihub-sdk-packages.txt
-            ${{ runner.temp }}/aihub-gradle.log
+          path: ${{ runner.temp }}/aihub-gradle.log
           if-no-files-found: ignore
