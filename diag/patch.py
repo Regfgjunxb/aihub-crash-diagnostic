@@ -47,7 +47,7 @@ if "import com.foss.aihub.utils.CrashLogger" not in s:
     s = s.replace("import com.foss.aihub.utils.readAssetsFile\n", "import com.foss.aihub.utils.CrashLogger\nimport com.foss.aihub.utils.readAssetsFile\n")
 needle = "    override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {"
 insert = '''    override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail): Boolean {
-        CrashLogger.log(context, "WEBVIEW_RENDERER_GONE", "service=" + service.name + " didCrash=" + detail.didCrash() + " priorityAtExit=" + detail.rendererPriorityAtExit)
+        CrashLogger.log(context, "WEBVIEW_RENDERER_GONE", "service=" + service.name + " didCrash=" + detail.didCrash() + " priorityAtExit=" + detail.rendererPriorityAtExit())
         CrashLogger.markRendererCrash(context, detail.didCrash())
         context.runOnUiThread {
             android.widget.Toast.makeText(context, "网页进程异常，已记录诊断日志，请重新打开页面", android.widget.Toast.LENGTH_LONG).show()
